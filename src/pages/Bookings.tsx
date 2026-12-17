@@ -47,7 +47,7 @@ function Intro() {
 
       <section className="card mt-4">
         <div className="flex items-center justify-between border-b border-line px-6 py-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#52525B]">Get started · 2 steps · 2 optional</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#52525B]">Get started · 2 steps · 1 optional</p>
           <div className="flex items-center gap-2 text-[12px] text-[#52525B]">
             <span className="h-1 w-6 rounded-full bg-zinc-200" /><span className={`h-1 w-6 rounded-full ${ai ? 'bg-ink' : 'bg-zinc-200'}`} />
             {ai ? 1 : 0} of 2 done
@@ -83,13 +83,18 @@ function Dashboard() {
   const [declining, setDeclining] = useState<CallRequest | null>(null)
   const [cancelling, setCancelling] = useState<Upcoming | 'all' | null>(null)
 
+  const [details, setDetails] = useState<Upcoming | null>(null)
   const list = requests.filter((r) => r.kind === tab)
-  const next = upcoming.find((u) => u.startsAt) ?? upcoming[0]
+  // hide calls that already ended, keep the list in date order
+  const visible = upcoming
+    .filter((u) => !u.startsAt || u.startsAt + u.minutes * 60_000 > now)
+    .sort((a, b) => (a.sortAt ?? 0) - (b.sortAt ?? 0))
+  const next = visible[0]
 
   const accept = (r: CallRequest) => {
     setRequests((rs) => rs.filter((x) => x.id !== r.id))
     const [dow, rest] = r.date.split(', ')
-    setUpcoming((us) => [...us, { id: 'a' + r.id, name: r.name, day: dow.toUpperCase(), date: parseInt(rest.split(' ')[1]) || 1, type: r.type, minutes: r.minutes, time: r.time, price: r.price }])
+    setUpcoming((us) => [...us, { id: 'a' + r.id, name: r.name, day: dow.toUpperCase(), date: parseInt(rest.split(' ')[1]) || 1, type: r.type, minutes: r.minutes, time: r.time, price: r.price, sortAt: r.sortAt }])
     setPanel(null)
     toast(`Call confirmed with ${r.name.split(' ')[0]} · ${r.date}, ${r.time.split(' – ')[0]}`, {
       label: 'Undo',
@@ -106,7 +111,7 @@ function Dashboard() {
 
   const cancelCalls = () => {
     if (cancelling === 'all') {
-      const n = upcoming.length
+      const n = visible.length
       setUpcoming(() => [])
       toast(`${n} upcoming calls cancelled · everyone refunded`)
     } else if (cancelling) {
@@ -175,12 +180,12 @@ function Dashboard() {
             ))}
           </div>
 
-          <p className="mt-7 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.1em] text-[#52525B]">Upcoming <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-ink">{upcoming.length}</span></p>
+          <p className="mt-7 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.1em] text-[#52525B]">Upcoming <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-ink">{visible.length}</span></p>
           <div className="mt-3 divide-y divide-line rounded-2xl border border-line">
-            {upcoming.length === 0 && <p className="px-5 py-8 text-center text-[12.5px] text-[#71717A]">No upcoming calls.</p>}
-            {upcoming.map((u) => <UpcomingRow key={u.id} u={u} now={now} onCancel={() => setCancelling(u)} />)}
+            {visible.length === 0 && <p className="px-5 py-8 text-center text-[12.5px] text-[#71717A]">No upcoming calls.</p>}
+            {visible.map((u) => <UpcomingRow key={u.id} u={u} now={now} onCancel={() => setCancelling(u)} onDetails={() => setDetails(u)} />)}
           </div>
-          {upcoming.length > 1 && (
+          {visible.length > 1 && (
             <div className="mt-5 flex justify-center">
               <button onClick={() => setCancelling('all')} className="btn h-9 bg-[#EF4444] px-4 text-[12.5px] text-white hover:bg-red-600">Cancel all upcoming calls</button>
             </div>
@@ -208,9 +213,10 @@ function Dashboard() {
 
       <SidePanel r={panel} onClose={() => setPanel(null)} onAccept={accept} onDecline={(r) => setDeclining(r)} />
       <DeclineModal r={declining} onClose={() => setDeclining(null)} onConfirm={decline} />
+      <CallDetails u={details} now={now} onClose={() => setDetails(null)} onCancel={(u) => { setDetails(null); setCancelling(u) }} />
 
       <Modal open={!!cancelling} onClose={() => setCancelling(null)} className="w-full max-w-[400px] p-6" z={65}>
-        <h3 className="text-[16px] font-semibold">{cancelling === 'all' ? `Cancel all ${upcoming.length} upcoming calls?` : `Cancel call with ${typeof cancelling === 'object' && cancelling ? cancelling.name : ''}?`}</h3>
+        <h3 className="text-[16px] font-semibold">{cancelling === 'all' ? `Cancel all ${visible.length} upcoming calls?` : `Cancel call with ${typeof cancelling === 'object' && cancelling ? cancelling.name : ''}?`}</h3>
         <p className="mt-1.5 text-[13px] text-[#52525B]">{cancelling === 'all' ? 'Everyone gets a full refund and a note with your booking link to pick another time.' : 'They’ll get a full refund automatically and a link to pick another time.'}</p>
         <div className="mt-6 flex justify-end gap-2">
           <button onClick={() => setCancelling(null)} className="btn h-10 border border-line px-4 text-[13px] hover:bg-zinc-50">Keep {cancelling === 'all' ? 'calls' : 'call'}</button>
@@ -261,7 +267,7 @@ function countdown(ms: number) {
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`
 }
 
-function UpcomingRow({ u, now, onCancel }: { u: Upcoming; now: number; onCancel: () => void }) {
+function UpcomingRow({ u, now, onCancel, onDetails }: { u: Upcoming; now: number; onCancel: () => void; onDetails: () => void }) {
   const { toast } = useStore()
   const [menu, setMenu] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -296,12 +302,12 @@ function UpcomingRow({ u, now, onCancel }: { u: Upcoming; now: number; onCancel:
       ) : u.startsAt ? (
         <span className="hidden items-center gap-1.5 text-[12px] text-[#52525B] sm:flex"><Clock size={13} />Starts in {countdown(diff)}</span>
       ) : (
-        <button onClick={() => toast(`${u.name} · ${u.day} ${u.date} · ${u.time}`)} className="btn h-8 border border-line px-3 text-[12px] hover:bg-zinc-50">Details</button>
+        <button onClick={onDetails} className="btn h-8 border border-line px-3 text-[12px] hover:bg-zinc-50">Details</button>
       )}
       <div ref={ref} className="relative">
         <button onClick={() => setMenu(!menu)} aria-label="More" className="rounded-md p-1.5 text-[#71717A] hover:bg-zinc-100"><MoreHorizontal size={16} /></button>
         {menu && (
-          <div className="absolute right-0 top-full z-20 mt-1 w-44 animate-rise rounded-xl border border-line bg-white p-1 text-[12.5px] shadow-pop">
+          <div className="absolute bottom-full right-0 z-20 mb-1 w-44 animate-rise rounded-xl border border-line bg-white p-1 text-[12.5px] shadow-pop">
             <button onClick={() => { setMenu(false); toast(`Reschedule link sent to ${u.name.split(' ')[0]}`) }} className="w-full rounded-lg px-3 py-2 text-left hover:bg-zinc-50">Reschedule</button>
             <button onClick={() => { setMenu(false); toast(`Message sent to ${u.name.split(' ')[0]}`) }} className="w-full rounded-lg px-3 py-2 text-left hover:bg-zinc-50">Message</button>
             <button onClick={() => { setMenu(false); onCancel() }} className="w-full rounded-lg px-3 py-2 text-left text-red-600 hover:bg-red-50">Cancel call</button>
@@ -438,3 +444,55 @@ function DeclineModal({ r, onClose, onConfirm }: { r: CallRequest | null; onClos
   )
 }
 
+
+function CallDetails({ u, now, onClose, onCancel }: { u: Upcoming | null; now: number; onClose: () => void; onCancel: (u: Upcoming) => void }) {
+  const { toast } = useStore()
+  useEffect(() => {
+    if (!u) return
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [u, onClose])
+  if (!u) return null
+  const time = u.startsAt ? `${fmtClock(u.startsAt)} – ${fmtClock(u.startsAt + u.minutes * 60_000)}` : u.time
+  const when = `${u.day === 'TODAY' ? 'Today' : u.day.charAt(0) + u.day.slice(1).toLowerCase()} ${u.date} · ${time} IST`
+  const joinable = !!u.startsAt && u.startsAt - now <= 10 * 60_000
+  return (
+    <div className="fixed inset-0 z-50">
+      <div className="absolute inset-0 animate-fade bg-black/25" onClick={onClose} />
+      <aside role="dialog" aria-label="Call details" className="absolute right-0 top-0 flex h-full w-full max-w-[400px] animate-slide flex-col bg-white shadow-pop">
+        <div className="flex items-start gap-3 border-b border-line px-6 pb-5 pt-6">
+          <Avatar name={u.name} size={40} />
+          <div className="flex-1">
+            <p className="text-[16px] font-semibold">{u.name}</p>
+            <p className="text-[12px] text-[#71717A]">Confirmed booking</p>
+            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700"><Check size={11} />Paid · {inr(u.price)}</span>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="text-[#71717A] hover:text-ink"><X size={16} /></button>
+        </div>
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {[
+            { icon: <TypeIcon type={u.type} size={14} />, k: 'Call', v: `${u.type} call · ${u.minutes} min` },
+            { icon: <Calendar size={14} />, k: 'When', v: when, note: 'You can join 10 minutes before the call starts.' },
+            { icon: <CreditCard size={14} />, k: 'Payment', v: `${inr(u.price)} paid`, note: 'Released to your wallet after the call. Refunded automatically if you cancel.' },
+          ].map((row) => (
+            <div key={row.k} className="flex gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line text-[#52525B]">{row.icon}</span>
+              <div>
+                <p className="text-[11.5px] text-[#71717A]">{row.k}</p>
+                <p className="text-[14px] font-semibold">{row.v}</p>
+                {row.note && <p className="mt-0.5 text-[11.5px] text-[#71717A]">{row.note}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-between gap-2 border-t border-line px-6 py-4">
+          <button onClick={() => onCancel(u)} className="btn h-10 border border-red-300 px-4 text-[13px] text-red-600 hover:bg-red-50">Cancel call</button>
+          {joinable
+            ? <button onClick={() => { onClose(); window.dispatchEvent(new Event('open-call-room')) }} className="btn h-10 bg-[#E5484D] px-4 text-[13px] text-white hover:bg-red-600"><Video size={14} />Join now</button>
+            : <button onClick={() => { onClose(); toast(`Reschedule link sent to ${u.name.split(' ')[0]}`) }} className="btn h-10 bg-ink px-4 text-[13px] text-white hover:bg-black">Reschedule</button>}
+        </div>
+      </aside>
+    </div>
+  )
+}

@@ -55,7 +55,7 @@ function RangeChip({ r, error, onChange, onRemove }: { r: Range; error: string; 
         {r.start} – {r.end}
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1.5 w-[248px] animate-rise rounded-xl border border-line bg-white p-3 shadow-pop">
+        <div className="absolute left-0 top-full z-30 mt-1.5 w-[290px] animate-rise rounded-xl border border-line bg-white p-3 shadow-pop">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <TimeList value={r.start} onPick={(start) => onChange({ ...r, start })} />
             <span className="text-[#A1A1AA]">–</span>
@@ -125,7 +125,13 @@ export default function Availability() {
   const [saving, setSaving] = useState(false)
   const [addOff, setAddOff] = useState(false)
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(availability) || !bookingsSetup, [draft, availability, bookingsSetup])
-  const hasErrors = DAYS.some((d) => draft.days[d].on && draft.days[d].ranges.some((_, i) => rangeError(draft.days[d].ranges, i)))
+  const hoursError = DAYS.some((d) => draft.days[d].on && draft.days[d].ranges.some((_, i) => rangeError(draft.days[d].ranges, i)))
+  const pricingError = !draft.pricing.video.on && !draft.pricing.voice.on
+    ? 'Turn on at least one call type so people can book you.'
+    : (['video', 'voice'] as const).some((k) => draft.pricing[k].on && draft.pricing[k].price < 99)
+      ? 'Set a price of at least ₹99 for each call type that’s on.'
+      : ''
+  const hasErrors = hoursError || !!pricingError
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saving && currentLocation.pathname !== nextLocation.pathname && JSON.stringify(draft) !== JSON.stringify(availability))
 
   useEffect(() => {
@@ -183,7 +189,7 @@ export default function Availability() {
 
       <div className="mt-5 inline-flex rounded-lg border border-line p-0.5 text-[12.5px]">
         <button onClick={() => setTab('availability')} className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium ${tab === 'availability' ? 'bg-zinc-100 text-ink' : 'text-[#71717A] hover:text-ink'}`}><CalendarDays size={13} />Availability</button>
-        <button onClick={() => setTab('pricing')} className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium ${tab === 'pricing' ? 'bg-zinc-100 text-ink' : 'text-[#71717A] hover:text-ink'}`}><Tag size={13} />Pricing</button>
+        <button onClick={() => setTab('pricing')} className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium ${tab === 'pricing' ? 'bg-zinc-100 text-ink' : 'text-[#71717A] hover:text-ink'}`}><Tag size={13} />Pricing{pricingError && <span className="h-1.5 w-1.5 rounded-full bg-red-500" />}</button>
       </div>
 
       {tab === 'availability' ? (
@@ -221,7 +227,7 @@ export default function Availability() {
                 )
               })}
             </div>
-            {hasErrors && <ErrorText>Fix the highlighted time ranges before saving.</ErrorText>}
+            {hoursError && <ErrorText>Fix the highlighted time ranges before saving.</ErrorText>}
             <p className="mt-4 flex gap-2.5 rounded-xl bg-zinc-100/80 px-4 py-3 text-[12px] leading-relaxed text-[#3F3F46]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />Changes to your hours only apply to new bookings — calls already booked won’t change. Every request needs your approval, and unanswered requests expire after 48h or 2h before the call.</p>
           </section>
 
@@ -298,6 +304,7 @@ export default function Availability() {
               </section>
             )
           })}
+          {pricingError && <div className="md:col-span-2"><ErrorText>{pricingError}</ErrorText></div>}
         </div>
       )}
 
