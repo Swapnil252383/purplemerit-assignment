@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom'
-import { StoreProvider, useStore } from './store'
+import { session, StoreProvider, useStore } from './store'
 import { Toasts } from './components/ui'
 import AppLayout, { PlaceholderPage } from './components/AppLayout'
 import Landing from './pages/Landing'
@@ -19,7 +19,8 @@ function Root() {
 
 function RequireAuth() {
   const { user } = useStore()
-  return user ? <Outlet /> : <Navigate to="/login" replace />
+  if (user) return <Outlet />
+  return <Navigate to={session.justLoggedOut ? '/' : '/login'} replace />
 }
 
 function PublicOnly() {
@@ -27,6 +28,7 @@ function PublicOnly() {
   // Only bounce users who were already signed in when they landed here;
   // the auth modal routes freshly signed-in users itself (e.g. to onboarding).
   const [signedInOnArrival] = useState(!!user)
+  if (!user) session.justLoggedOut = false
   return signedInOnArrival ? <Navigate to="/bookings" replace /> : <Landing />
 }
 
