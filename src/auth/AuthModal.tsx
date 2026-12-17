@@ -4,16 +4,22 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff, Mail, Smartphone } from 'lucide-react'
 import { AppleIcon, ErrorText, GoogleIcon, Spinner } from '../components/ui'
 import { useStore } from '../store'
-import { accounts, formatPhone, isEmail, isStrong, phoneDigits } from './accounts'
+import { accounts, formatPhone, isEmail, isStrong, phoneDigits, phoneFromInput } from './accounts'
 import ProfileStep from './ProfileStep'
 
 type Step = 'start' | 'password' | 'create' | 'reset' | 'inbox' | 'otp' | 'profile'
 
-function Shell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+function Shell({ children, wide = false, onClose }: { children: ReactNode; wide?: boolean; onClose?: () => void }) {
+  useEffect(() => {
+    if (!onClose) return
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
   return createPortal(
     <div className="fixed inset-0 z-40 overflow-y-auto">
       <div className="absolute inset-0 animate-fade bg-white/30" />
-      <div className="relative flex min-h-full items-center justify-center p-4">
+      <div className="relative flex min-h-full items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.() }}>
         <div className={`w-full animate-rise rounded-2xl border border-black/[0.06] bg-white shadow-card ${wide ? 'max-w-[440px]' : 'max-w-[440px]'}`}>{children}</div>
       </div>
     </div>,
@@ -133,7 +139,7 @@ export default function AuthModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Shell>
+    <Shell onClose={onClose}>
       {step === 'start' && (
         <form onSubmit={submitStart} noValidate>
           <div className="px-8 pb-7 pt-8">
@@ -150,9 +156,9 @@ export default function AuthModal({ onClose }: { onClose: () => void }) {
             </div>
             <div className="mt-2.5">
               {mode === 'email' ? (
-                <input id="id" autoFocus type="email" className={`input ${error ? 'input-error' : ''}`} placeholder="you@email.com" value={email} onChange={(e) => { setEmail(e.target.value); setError('') }} autoComplete="email" />
+                <input key="email" id="id" autoFocus type="email" className={`input ${error ? 'input-error' : ''}`} placeholder="you@email.com" value={email} onChange={(e) => { setEmail(e.target.value); setError('') }} autoComplete="email" />
               ) : (
-                <input id="id" autoFocus inputMode="tel" className={`input ${error ? 'input-error' : ''}`} placeholder="+91 00000 00000" value={formatPhone(phone)} onChange={(e) => { setPhone(e.target.value); setError('') }} autoComplete="tel" />
+                <input key="phone" id="id" autoFocus inputMode="tel" className={`input ${error ? 'input-error' : ''}`} placeholder="+91 00000 00000" value={formatPhone(phone)} onChange={(e) => { setPhone(phoneFromInput(e.target.value)); setError('') }} autoComplete="tel" />
               )}
               {error && <ErrorText>{error}</ErrorText>}
             </div>
@@ -220,7 +226,6 @@ export default function AuthModal({ onClose }: { onClose: () => void }) {
         />
       )}
 
-      <button onClick={onClose} className="sr-only">Close</button>
     </Shell>
   )
 }

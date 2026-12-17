@@ -26,7 +26,11 @@ export default function ProfileStep({ identity, onDone }: { identity: { email?: 
 
   const pick = (f?: File) => {
     if (!f) return
-    if (!/image\/(png|jpe?g)/.test(f.type) || f.size > MAX) {
+    if (!/image\/(png|jpe?g)/.test(f.type)) {
+      setPhotoErr('That file type isn’t supported. Please use a PNG or JPG.')
+      return
+    }
+    if (f.size > MAX) {
       setPhotoErr('This file is too large. Please use a PNG or JPG under 5MB.')
       return
     }
@@ -55,7 +59,7 @@ export default function ProfileStep({ identity, onDone }: { identity: { email?: 
         <p className="mt-2 text-center text-[13px] text-[#52525B]">This is how fans will see you.</p>
 
         <div className="mt-6 flex flex-col items-center">
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
           {photo ? (
             <>
               <img src={photo} alt="Profile" className="h-[72px] w-[72px] rounded-full object-cover" />

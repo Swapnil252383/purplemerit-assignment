@@ -37,6 +37,13 @@ export const phoneDigits = (v: string) => {
   const d = v.replace(/\D/g, '')
   return d.length > 10 && d.startsWith('91') ? d.slice(2) : d
 }
+/** Reads what's in the (formatted) phone box back into up to 10 local digits. */
+export const phoneFromInput = (v: string) => {
+  const t = v.trim()
+  const body = t.startsWith('+91') ? t.slice(3) : t
+  const d = body.replace(/\D/g, '')
+  return (d.length > 10 && d.startsWith('91') ? d.slice(2) : d).slice(0, 10)
+}
 export const formatPhone = (v: string) => {
   const d = phoneDigits(v).slice(0, 10)
   return d.length > 5 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : d ? `+91 ${d}` : ''
