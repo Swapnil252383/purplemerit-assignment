@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart3, BookOpen, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Gem, Home, LogOut, Menu, MessageCircle,
@@ -70,7 +70,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="relative mt-4">
         {menu && (
           <div className="absolute bottom-full left-0 right-0 mb-2 animate-rise rounded-xl border border-line bg-white p-1 shadow-pop">
-            <button onClick={() => { logout(); nav('/') }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-red-600 hover:bg-red-50"><LogOut size={14} />Log out</button>
+            <button onClick={() => { logout(); nav('/', { replace: true }) }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-red-600 hover:bg-red-50"><LogOut size={14} />Log out</button>
           </div>
         )}
         <button onClick={() => setMenu(!menu)} className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-white px-2.5 py-2 text-left hover:bg-zinc-50">
@@ -169,7 +169,8 @@ function CallRoom({ name, onClose }: { name: string | null; onClose: () => void 
 export default function AppLayout() {
   const [mobile, setMobile] = useState(false)
   const { pathname } = useLocation()
-  useEffect(() => setMobile(false), [pathname])
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => { setMobile(false); mainRef.current?.scrollTo(0, 0) }, [pathname])
   return (
     <div className="flex h-full">
       <div className="hidden h-full shrink-0 lg:block"><Sidebar /></div>
@@ -179,7 +180,7 @@ export default function AppLayout() {
           <div className="relative h-full w-fit animate-rise"><Sidebar onNavigate={() => setMobile(false)} /></div>
         </div>
       )}
-      <main className="relative h-full min-w-0 flex-1 overflow-y-auto">
+      <main ref={mainRef} className="relative h-full min-w-0 flex-1 overflow-y-auto">
         <button onClick={() => setMobile(true)} className="m-4 mb-0 rounded-lg border border-line p-2 lg:hidden" aria-label="Open menu"><Menu size={16} /></button>
         <Outlet />
       </main>
